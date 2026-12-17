@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Chat
 
-## Getting Started
+A chat app that talks to a large language model (LLM) and streams the answer word by word, like ChatGPT.
+It's my learning project for building AI features in a fullstack TypeScript app: a React UI, a server route that calls the model, and streaming between them.
 
-First, run the development server:
+## Tech stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Framework:** [Next.js](https://nextjs.org) (App Router) + TypeScript
+- **AI:** [Vercel AI SDK](https://ai-sdk.dev) (`streamText` on the server, `useChat` in React)
+- **Model:** Google Gemini (`gemini-4-hydrogen`) via `@ai-sdk/google`
+- **Styling:** [Tailwind CSS](https://tailwindcss.com)
+
+## How it works
+
+```
+Browser (React, useChat)  ──POST /api/chat──▶  Next.js route handler (streamText)  ──▶  Gemini API
+          ▲                                                  │
+          └──────────── streamed tokens (text-delta) ◀───────┘
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **`app/page.tsx`**: the chat UI. `useChat` keeps the conversation and sends the **whole history** on every message, because the model has no memory between requests.
+- **`app/api/chat/route.ts`**: runs only on the server, so the API key never reaches the browser. It adds a system prompt (`instructions`), calls the model with `streamText` and streams the tokens back as they are generated.
+- The model's "thinking" is set to `low` (`providerOptions.google.thinkingConfig`) so the first words arrive faster.
+- Errors are logged on the server (`onError`); the browser only gets a generic message.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run it locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Requires Node.js 20 or newer and a free Gemini API key from [Google AI Studio](https://aistudio.google.com).
 
-## Learn More
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Create a `.env.local` file in the project root:
+   ```
+   GOOGLE_GENERATIVE_AI_API_KEY=your_key_here
+   ```
+3. Start the dev server:
+   ```bash
+   npm run dev
+   ```
+4. Open http://localhost:3000 and start chatting.
 
-To learn more about Next.js, take a look at the following resources:
+> On Gemini's free tier the model is sometimes overloaded (HTTP 503). The AI SDK retries automatically, so an answer can take up to a minute.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## What I learned
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- What tokens, the context window, system prompts and temperature mean in practice
+- Streaming an LLM response from a server route to React
+- Keeping API keys on the server, never in the client bundle
+- Switching model providers with the AI SDK (Vercel AI Gateway → Google) by changing two lines
+- Debugging LLM APIs: reading server logs, 503 errors, automatic retries and reasoning ("thinking") levels
 
-## Deploy on Vercel
+## Next steps
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [ ] RAG: answers based on my own documents (embeddings + pgvector)
+- [ ] Save conversations in Postgres
+- [ ] Deploy online
